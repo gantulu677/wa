@@ -333,12 +333,16 @@ async function sendMessage() {
 async function refreshSelectedConversation() {
   const contactId = state.selectedContact?.id;
   if (!contactId) return;
+  const container = el("messages");
+  const previousScrollTop = container.scrollTop;
+  const wasNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
   const payload = await requestInbox({ mode: "detail", contact_id: contactId, limit: PAGE_SIZE });
   if (state.selectedContact?.id !== contactId) return;
   state.messages = payload.messages || [];
   state.detailCursor = payload.pagination?.next_cursor || null;
   state.detailHasMore = Boolean(payload.pagination?.has_more);
   renderMessages();
+  if (!wasNearBottom) container.scrollTop = previousScrollTop;
 }
 
 function returnToList() {
