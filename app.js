@@ -172,6 +172,24 @@ async function loadMoreConversations() {
   }
 }
 
+function conversationTime(item) {
+  const value = new Date(item.last_message?.timestamp || 0).getTime();
+  return Number.isFinite(value) ? value : 0;
+}
+
+async function refreshConversations() {
+  const payload = await requestInbox({ mode: "list", limit: PAGE_SIZE });
+  state.account = payload.account;
+  const incoming = payload.conversations || [];
+  const merged = new Map(state.conversations.map((item) => [item.contact.id, item]));
+  incoming.forEach((item) => merged.set(item.contact.id, item));
+  state.conversations = [...merged.values()].sort((a, b) => conversationTime(b) - conversationTime(a));
+  state.listCursor = payload.pagination?.next_cursor || null;
+  state.listHasMore = Boolean(payload.pagination?.has_more);
+  el("account-label").textContent = state.account?.name || "WhatsApp Inbox";
+  renderConversations();
+}
+
 function renderMedia(media) {
   if (!media?.url) {
     return '<div class="bubble-content">Lampiran' +
@@ -319,7 +337,7 @@ async function sendMessage() {
     input.value = "";
     input.style.height = "auto";
     await refreshSelectedConversation();
-    await loadConversations();
+    await refreshConversations();
     if (payload.delivery_unknown || payload.saved_message?.status === "pending") {
       showNotice("Pesan tersimpan dengan status menunggu. Jangan kirim ulang sebelum statusnya diperiksa.");
     }
@@ -341,7 +359,12 @@ async function refreshSelectedConversation() {
   const wasNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
   const payload = await requestInbox({ mode: "detail", contact_id: contactId, limit: PAGE_SIZE });
   if (state.selectedContact?.id !== contactId) return;
-  state.messages = payload.messages || [];
+  const merged = new Map(state.messages.map((message) => [message.id, message]));
+  (payload.messages || []).forEach((message) => merged.set(message.id, message));
+  state.messages = [...merged.values()].sort((a, b) => {
+    const timeDifference = new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime();
+    return timeDifference || String(a.id).localeCompare(String(b.id));
+  });
   state.detailCursor = payload.pagination?.next_cursor || null;
   state.detailHasMore = Boolean(payload.pagination?.has_more);
   renderMessages();
@@ -354,7 +377,7 @@ function returnToList() {
 
 async function refreshInbox() {
   try {
-    await loadConversations();
+    await refreshConversations();
     if (!state.realtimeConnected) setConnection(true, "Terhubung · sinkronisasi cadangan");
     if (state.selectedContact) await refreshSelectedConversation();
   } catch (error) {
