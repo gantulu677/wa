@@ -3,20 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1220">
   <title>WA</title>
   <style>
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      background: #0b1220;
-      color: #e5e7eb;
-      font: 16px/1.6 system-ui, sans-serif;
-    }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #0b1220; color: #e5e7eb; font: 16px/1.6 system-ui, sans-serif; }
     main { max-width: 560px; text-align: center; }
     h1 { margin: 0 0 12px; font-size: clamp(2rem, 6vw, 3rem); }
     p { margin: 0; color: #9ca3af; }
@@ -25,7 +15,13 @@
 <body>
   <main>
     <h1>WA</h1>
-    <p>GitHub Pages berhasil disiapkan. Konten website akan ditambahkan di sini.</p>
+    <p>Frontend HTML dengan Supabase client.</p>
+    <p id="supabase-status">Memuat konfigurasi Supabase…</p>
   </main>
+  <script type="module">
+    import { supabase } from "./supabase-client.js";
+    document.getElementById("supabase-status").textContent =
+      window.supabase ? "Supabase client berhasil diinisialisasi." : "Supabase client belum tersedia.";
+  </script>
 </body>
 </html>
