@@ -20,6 +20,9 @@ const state = {
   loadingOlder: false,
   sending: false,
   pollHandle: null,
+  realtimeChannel: null,
+  realtimeConnected: false,
+  refreshTimer: null,
 };
 
 function escapeHtml(value) {
@@ -352,10 +355,10 @@ function returnToList() {
 async function refreshInbox() {
   try {
     await loadConversations();
-    setConnection(true, "Terhubung");
+    if (!state.realtimeConnected) setConnection(true, "Terhubung · sinkronisasi cadangan");
     if (state.selectedContact) await refreshSelectedConversation();
   } catch (error) {
-    setConnection(false, "Koneksi bermasalah");
+    if (!state.realtimeConnected) setConnection(false, "Realtime terputus · mencoba menyambung");
     if (!state.conversations.length) {
       el("conversation-list").innerHTML = '<div class="empty"><strong>Inbox belum dapat dimuat</strong><span>' +
         escapeHtml(error.message) + "</span></div>";
@@ -363,9 +366,47 @@ async function refreshInbox() {
   }
 }
 
+function stopPolling() {
+  if (state.pollHandle) {
+    window.clearInterval(state.pollHandle);
+    state.pollHandle = null;
+  }
+}
+
 function startPolling() {
-  if (state.pollHandle) window.clearInterval(state.pollHandle);
+  if (state.realtimeConnected || state.pollHandle) return;
   state.pollHandle = window.setInterval(refreshInbox, POLL_INTERVAL);
+}
+
+function scheduleRealtimeRefresh() {
+  if (state.refreshTimer) window.clearTimeout(state.refreshTimer);
+  state.refreshTimer = window.setTimeout(() => {
+    state.refreshTimer = null;
+    refreshInbox();
+  }, 250);
+}
+
+function startRealtime() {
+  if (state.realtimeChannel) return;
+
+  state.realtimeChannel = supabase
+    .channel("whatsapp-inbox")
+    .on("broadcast", { event: "inbox_update" }, scheduleRealtimeRefresh)
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        state.realtimeConnected = true;
+        stopPolling();
+        setConnection(true, "Realtime aktif");
+        refreshInbox();
+        return;
+      }
+
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        state.realtimeConnected = false;
+        setConnection(false, "Realtime terputus · mode cadangan");
+        startPolling();
+      }
+    });
 }
 
 el("search").addEventListener("input", renderConversations);
@@ -383,4 +424,6 @@ el("message-input").addEventListener("keydown", (event) => {
   }
 });
 
-refreshInbox().then(startPolling);
+refreshInbox();
+startPolling();
+startRealtime();
