@@ -1,0 +1,382 @@
+import { supabase } from "./supabase-client.js";
+
+const SUPABASE_URL = "https://bkyqbbigfvfaobblxziu.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_HIzGXC7XaboKJQzF8sztiQ_Qoh4B4Gr";
+const INBOX_URL = SUPABASE_URL + "/functions/v1/whatsapp-get-inbox";
+const SEND_URL = SUPABASE_URL + "/functions/v1/whatsapp-send-message";
+const PAGE_SIZE = 50;
+const POLL_INTERVAL = 15000;
+
+const el = (id) => document.getElementById(id);
+const state = {
+  account: null,
+  conversations: [],
+  listCursor: null,
+  listHasMore: false,
+  selectedContact: null,
+  messages: [],
+  detailCursor: null,
+  detailHasMore: false,
+  loadingOlder: false,
+  sending: false,
+  pollHandle: null,
+};
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+
+function initials(contact) {
+  const label = contact?.profile_name || contact?.wa_id || "?";
+  return label.trim().slice(0, 1).toUpperCase();
+}
+
+function contactName(contact) {
+  return contact?.profile_name?.trim() || contact?.wa_id || "Kontak";
+}
+
+function formatTime(value, includeDate = false) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const sameDay = date.toDateString() === now.toDateString();
+  if (sameDay && !includeDate) {
+    return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(date);
+  }
+  if (!includeDate && date.getFullYear() === now.getFullYear()) {
+    return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" }).format(date);
+  }
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit", month: "short", year: "numeric",
+    ...(includeDate ? { hour: "2-digit", minute: "2-digit" } : {}),
+  }).format(date);
+}
+
+function messagePreview(message) {
+  if (!message) return "Belum ada pesan";
+  if (message.message_content) return message.message_content;
+  const types = {
+    image: "Foto", video: "Video", audio: "Pesan suara",
+    document: "Dokumen", sticker: "Stiker", location: "Lokasi",
+    contacts: "Kontak", interactive: "Pesan interaktif",
+  };
+  return types[message.message_type] || "Pesan";
+}
+
+async function requestInbox(params) {
+  const url = new URL(INBOX_URL);
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== null && value !== undefined && value !== "") url.searchParams.set(key, value);
+  });
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.success !== true) {
+    const message = payload?.error?.message || payload?.error?.code || "Gagal mengambil data Inbox.";
+    throw new Error(message);
+  }
+  return payload;
+}
+
+function setConnection(connected, label) {
+  el("connection-dot").classList.toggle("online", connected);
+  el("connection-label").textContent = label;
+}
+
+function showNotice(message, isError = false) {
+  const previous = document.querySelector(".notice");
+  if (previous) previous.remove();
+  const notice = document.createElement("div");
+  notice.className = "notice" + (isError ? " error" : "");
+  notice.textContent = message;
+  const panel = el("chat-panel");
+  panel.insertBefore(notice, el("composer").classList.contains("hidden") ? null : el("composer"));
+  window.setTimeout(() => notice.remove(), 6500);
+}
+
+function renderConversations() {
+  const query = el("search").value.trim().toLowerCase();
+  const filtered = state.conversations.filter(({ contact }) => {
+    return contactName(contact).toLowerCase().includes(query) ||
+      String(contact.wa_id || "").toLowerCase().includes(query);
+  });
+  const list = el("conversation-list");
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">⌕</div><strong>Tidak ada percakapan</strong><span>' +
+      (query ? "Coba kata pencarian lain." : "Pesan masuk akan tampil di sini.") + "</span></div>";
+    return;
+  }
+
+  list.innerHTML = filtered.map(({ contact, last_message }) => {
+    const active = state.selectedContact?.id === contact.id;
+    return `<button class="conversation ${active ? "active" : ""}" data-contact-id="${escapeHtml(contact.id)}">
+      <span class="avatar">${escapeHtml(initials(contact))}</span>
+      <span class="conversation-main">
+        <span class="conversation-top">
+          <span class="conversation-name">${escapeHtml(contactName(contact))}</span>
+          <span class="conversation-time">${escapeHtml(formatTime(last_message?.timestamp))}</span>
+        </span>
+        <span class="conversation-preview">${escapeHtml(messagePreview(last_message))}</span>
+      </span>
+    </button>`;
+  }).join("");
+
+  list.querySelectorAll("[data-contact-id]").forEach((button) => {
+    button.addEventListener("click", () => openConversation(button.dataset.contactId));
+  });
+
+  if (state.listHasMore) {
+    const more = document.createElement("button");
+    more.className = "load-older";
+    more.textContent = "Muat percakapan sebelumnya";
+    more.addEventListener("click", loadMoreConversations);
+    list.append(more);
+  }
+}
+
+async function loadConversations({ append = false } = {}) {
+  const payload = await requestInbox({
+    mode: "list",
+    limit: PAGE_SIZE,
+    ...(append && state.listCursor ? { cursor: state.listCursor } : {}),
+  });
+  state.account = payload.account;
+  const incoming = payload.conversations || [];
+  if (append) {
+    const existing = new Set(state.conversations.map((item) => item.contact.id));
+    state.conversations.push(...incoming.filter((item) => !existing.has(item.contact.id)));
+  } else {
+    state.conversations = incoming;
+  }
+  state.listCursor = payload.pagination?.next_cursor || null;
+  state.listHasMore = Boolean(payload.pagination?.has_more);
+  el("account-label").textContent = state.account?.name || "WhatsApp Inbox";
+  renderConversations();
+}
+
+async function loadMoreConversations() {
+  if (!state.listCursor) return;
+  try {
+    await loadConversations({ append: true });
+  } catch (error) {
+    showNotice(error.message, true);
+  }
+}
+
+function renderMedia(media) {
+  if (!media?.url) {
+    return '<div class="bubble-content">Lampiran' +
+      (media?.file_name ? ": " + escapeHtml(media.file_name) : "") + " (pratinjau tidak tersedia)</div>";
+  }
+  const url = escapeHtml(media.url);
+  const mime = String(media.mime_type || "");
+  if (mime.startsWith("image/")) return `<a href="${url}" target="_blank" rel="noopener"><img class="media" src="${url}" alt="Lampiran gambar" loading="lazy"></a>`;
+  if (mime.startsWith("video/")) return `<video class="media" src="${url}" controls preload="metadata"></video>`;
+  if (mime.startsWith("audio/")) return `<audio class="media" src="${url}" controls preload="metadata"></audio>`;
+  return `<a class="media-link" href="${url}" target="_blank" rel="noopener">${escapeHtml(media.file_name || "Buka lampiran")}</a>`;
+}
+
+function statusLabel(status) {
+  const labels = {
+    pending: "Menunggu", sent: "Terkirim", delivered: "Terkirim", read: "Dibaca",
+    failed: "Gagal", received: "Diterima", unknown: "",
+  };
+  return labels[status] || "";
+}
+
+function renderMessage(message) {
+  const outgoing = message.direction === "outbound";
+  const content = message.message_content
+    ? `<div class="bubble-content">${escapeHtml(message.message_content)}</div>`
+    : "";
+  const media = (message.media || []).map(renderMedia).join("");
+  const error = message.error?.message
+    ? `<div class="bubble-content" style="color:#a12b25;margin-top:5px">${escapeHtml(message.error.message)}</div>`
+    : "";
+  const status = outgoing ? statusLabel(message.status) : "";
+  return `<div class="bubble-row ${outgoing ? "outbound" : "inbound"}" data-message-id="${escapeHtml(message.id)}">
+    <div class="bubble">
+      ${media}${content || (!media ? '<div class="bubble-content">Pesan tidak memiliki teks.</div>' : "")}${error}
+      <div class="bubble-meta"><span>${escapeHtml(formatTime(message.timestamp, true))}</span>
+      ${status ? `<span class="status" title="${escapeHtml(message.status)}">${escapeHtml(status)} ${message.status === "read" ? "✓✓" : message.status === "delivered" ? "✓✓" : message.status === "sent" ? "✓" : ""}</span>` : ""}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderMessages({ prepend = false } = {}) {
+  const container = el("messages");
+  const olderButton = state.detailHasMore
+    ? '<button class="load-older" id="load-older-messages">Muat pesan sebelumnya</button>'
+    : "";
+  const messageHtml = state.messages.map(renderMessage).join("");
+  container.innerHTML = olderButton + (messageHtml || '<div class="empty"><strong>Belum ada pesan</strong><span>Riwayat pesan kontak ini kosong.</span></div>');
+  const older = el("load-older-messages");
+  if (older) older.addEventListener("click", loadOlderMessages);
+  if (!prepend) container.scrollTop = container.scrollHeight;
+}
+
+function showChat(contact) {
+  state.selectedContact = contact;
+  el("inbox").classList.add("chat-open");
+  el("chat-empty").classList.add("hidden");
+  el("chat-header").classList.remove("hidden");
+  el("messages").classList.remove("hidden");
+  el("composer").classList.remove("hidden");
+  el("chat-avatar").textContent = initials(contact);
+  el("chat-name").textContent = contactName(contact);
+  el("chat-phone").textContent = contact.wa_id || "";
+  renderConversations();
+}
+
+async function openConversation(contactId) {
+  const entry = state.conversations.find((item) => item.contact.id === contactId);
+  if (!entry) return;
+  showChat(entry.contact);
+  state.messages = [];
+  state.detailCursor = null;
+  state.detailHasMore = false;
+  el("messages").innerHTML = '<div class="empty"><strong>Memuat pesan</strong></div>';
+  try {
+    const payload = await requestInbox({ mode: "detail", contact_id: contactId, limit: PAGE_SIZE });
+    if (state.selectedContact?.id !== contactId) return;
+    state.selectedContact = payload.contact || entry.contact;
+    state.messages = payload.messages || [];
+    state.detailCursor = payload.pagination?.next_cursor || null;
+    state.detailHasMore = Boolean(payload.pagination?.has_more);
+    el("chat-name").textContent = contactName(state.selectedContact);
+    el("chat-avatar").textContent = initials(state.selectedContact);
+    el("chat-phone").textContent = state.selectedContact.wa_id || "";
+    renderMessages();
+  } catch (error) {
+    el("messages").innerHTML = "";
+    showNotice(error.message, true);
+  }
+}
+
+async function loadOlderMessages() {
+  if (!state.detailCursor || state.loadingOlder || !state.selectedContact) return;
+  state.loadingOlder = true;
+  const container = el("messages");
+  const oldHeight = container.scrollHeight;
+  const contactId = state.selectedContact.id;
+  try {
+    const payload = await requestInbox({
+      mode: "detail", contact_id: contactId, limit: PAGE_SIZE, cursor: state.detailCursor,
+    });
+    if (state.selectedContact?.id !== contactId) return;
+    const existing = new Set(state.messages.map((message) => message.id));
+    const older = (payload.messages || []).filter((message) => !existing.has(message.id));
+    state.messages = [...older, ...state.messages];
+    state.detailCursor = payload.pagination?.next_cursor || null;
+    state.detailHasMore = Boolean(payload.pagination?.has_more);
+    renderMessages({ prepend: true });
+    container.scrollTop = container.scrollHeight - oldHeight;
+  } catch (error) {
+    showNotice(error.message, true);
+  } finally {
+    state.loadingOlder = false;
+  }
+}
+
+async function sendMessage() {
+  const input = el("message-input");
+  const message = input.value.trim();
+  if (!message || state.sending || !state.selectedContact || !state.account?.phone_number_id) return;
+
+  state.sending = true;
+  el("send-btn").disabled = true;
+  input.disabled = true;
+  const requestId = crypto.randomUUID();
+  try {
+    const response = await fetch(SEND_URL, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        phone_number_id: state.account.phone_number_id,
+        to: state.selectedContact.wa_id,
+        message,
+        client_request_id: requestId,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.success !== true) {
+      const detail = payload.details?.error?.message || payload.details?.error?.error_user_msg;
+      throw new Error([payload.error || "Pesan gagal dikirim.", detail].filter(Boolean).join(" — "));
+    }
+    input.value = "";
+    input.style.height = "auto";
+    await refreshSelectedConversation();
+    await loadConversations();
+    if (payload.delivery_unknown || payload.saved_message?.status === "pending") {
+      showNotice("Pesan tersimpan dengan status menunggu. Jangan kirim ulang sebelum statusnya diperiksa.");
+    }
+  } catch (error) {
+    showNotice(error.message, true);
+  } finally {
+    state.sending = false;
+    el("send-btn").disabled = false;
+    input.disabled = false;
+    input.focus();
+  }
+}
+
+async function refreshSelectedConversation() {
+  const contactId = state.selectedContact?.id;
+  if (!contactId) return;
+  const payload = await requestInbox({ mode: "detail", contact_id: contactId, limit: PAGE_SIZE });
+  if (state.selectedContact?.id !== contactId) return;
+  state.messages = payload.messages || [];
+  state.detailCursor = payload.pagination?.next_cursor || null;
+  state.detailHasMore = Boolean(payload.pagination?.has_more);
+  renderMessages();
+}
+
+function returnToList() {
+  el("inbox").classList.remove("chat-open");
+}
+
+async function refreshInbox() {
+  try {
+    await loadConversations();
+    setConnection(true, "Terhubung");
+    if (state.selectedContact) await refreshSelectedConversation();
+  } catch (error) {
+    setConnection(false, "Koneksi bermasalah");
+    if (!state.conversations.length) {
+      el("conversation-list").innerHTML = '<div class="empty"><strong>Inbox belum dapat dimuat</strong><span>' +
+        escapeHtml(error.message) + "</span></div>";
+    }
+  }
+}
+
+function startPolling() {
+  if (state.pollHandle) window.clearInterval(state.pollHandle);
+  state.pollHandle = window.setInterval(refreshInbox, POLL_INTERVAL);
+}
+
+el("search").addEventListener("input", renderConversations);
+el("send-btn").addEventListener("click", sendMessage);
+el("back-btn").addEventListener("click", returnToList);
+el("message-input").addEventListener("input", (event) => {
+  const input = event.currentTarget;
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 120) + "px";
+});
+el("message-input").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+refreshInbox().then(startPolling);
