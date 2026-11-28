@@ -2,18 +2,24 @@
 
 Aplikasi WhatsApp Inbox berbasis HTML, CSS, dan JavaScript yang di-host melalui GitHub Pages.
 
-## Workflow pengembangan — wajib dibaca
+## Dokumentasi pengembangan — wajib dibaca
 
-Sebelum memulai atau melanjutkan audit, diskusi, maupun perubahan repository, baca **[WORKFLOW.md](./WORKFLOW.md)** dan ikuti alur yang ditetapkan di dalamnya.
+Sebelum memulai atau melanjutkan pekerjaan repository, baca dokumen berikut sesuai urutan:
 
-Ringkasan alur kerja:
+1. **[ROLE.md](./ROLE.md)** — menjelaskan tiga role spesialis, tanggung jawab, batas kewenangan, dan kolaborasinya.
+2. **[WORKFLOW.md](./WORKFLOW.md)** — menetapkan tahapan analisis intent, audit teknis, diskusi, persetujuan, implementasi, verifikasi, dan komunikasi.
 
-1. **Fase 1A — Audit dan identifikasi:** telusuri repository, periksa implementasi aktual, lalu sampaikan kesesuaian, ketidaksesuaian, ambiguitas, dan konflik yang ditemukan.
-2. **Fase 1B — Rekomendasi dan diskusi:** berikan rekomendasi serta daftar pilihan yang relevan, sambil selalu menyediakan ruang untuk diskusi manual.
-3. **Fase 2 — Konfirmasi dan implementasi:** rangkum perubahan dan minta konfirmasi eksplisit sebelum menerapkannya langsung ke branch `main`.
-4. **Verifikasi dan laporan:** setelah implementasi yang disetujui, periksa hasil dan laporkan perubahan serta commit.
+Kedua dokumen saling melengkapi: `ROLE.md` menjelaskan siapa melakukan apa dalam kerangka tanggung jawab, sedangkan `WORKFLOW.md` menjelaskan kapan dan dengan otorisasi apa setiap pekerjaan dilakukan.
 
-**Penting:** Audit dan diskusi tidak mengizinkan perubahan repository. Tidak boleh ada perubahan file atau commit sebelum pengguna memberikan konfirmasi eksplisit pada Fase 2. `WORKFLOW.md` adalah dokumen acuan lengkap dan berlaku jika ringkasan ini tidak memuat rincian tertentu.
+### Ringkasan alur kerja
+
+1. **Analisis intent dan requirement:** pahami maksud pengguna, konteks, batasan, dan ambiguitas.
+2. **Audit teknis:** periksa implementasi aktual secara read-only dan bandingkan dengan requirement.
+3. **Rekomendasi dan diskusi:** sampaikan temuan serta alternatif; keputusan tetap berada pada pengguna.
+4. **Konfirmasi dan implementasi:** minta persetujuan eksplisit untuk scope perubahan sebelum menulis langsung ke branch `main`.
+5. **Verifikasi dan laporan:** periksa hasil, laporkan perubahan, keterbatasan, dan commit.
+
+**Penting:** Audit, diskusi, dan status requirement `APPROVED` tidak dengan sendirinya mengizinkan perubahan repository. Tidak boleh ada perubahan file atau commit sebelum persetujuan implementasi eksplisit sesuai `WORKFLOW.md`. Jika ringkasan ini tidak memuat rincian tertentu, ikuti dokumen acuan lengkap.
 
 ## Menjalankan aplikasi
 
