@@ -53,6 +53,7 @@
     .chat { display:flex; flex:1; min-width:0; min-height:0; flex-direction:column; background:var(--canvas); }
     .chat-head { display:flex; align-items:center; gap:10px; margin-left:auto; padding:0; background:transparent; }
     .chat-toolbar { flex:0 0 auto; padding:10px 16px; border-bottom:1px solid var(--line); background:#fff; }
+    .chat-toolbar:has(.chat-head.hidden) { display:none; }
     .chat-toolbar .chat-head { margin:0; }
 
     .chat-person { flex:1; min-width:0; }
@@ -115,8 +116,8 @@
         <footer class="list-footer" id="account-label">WhatsApp Inbox</footer>
       </aside>
       <section class="chat" id="chat-panel">
-        <div class="chat-toolbar hidden" id="chat-toolbar">
-          <div class="chat-head" id="chat-header">
+        <div class="chat-toolbar" id="chat-toolbar">
+          <div class="chat-head hidden" id="chat-header">
             <button class="back-btn" id="back-btn" aria-label="Kembali ke daftar">‹</button>
             <div class="avatar" id="chat-avatar">?</div>
             <div class="chat-person"><strong id="chat-name">Kontak</strong><span id="chat-phone"></span></div>
