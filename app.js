@@ -411,25 +411,24 @@ function scheduleRealtimeRefresh() {
 
 function startRealtime() {
   if (state.realtimeChannel) return;
-
-  state.realtimeChannel = supabase
-    .channel("whatsapp-inbox")
-    .on("broadcast", { event: "inbox_update" }, scheduleRealtimeRefresh)
-    .subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        state.realtimeConnected = true;
-        stopPolling();
-        setConnection(true, "Realtime aktif");
-        refreshInbox();
-        return;
-      }
-
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-        state.realtimeConnected = false;
-        setConnection(false, "Realtime terputus · mode cadangan");
-        startPolling();
-      }
-    });
+  const channel = supabase.channel("whatsapp-inbox-postgres-changes");
+  ["whatsapp_contacts", "whatsapp_messages", "whatsapp_message_statuses", "whatsapp_message_media", "whatsapp_settings"].forEach((table) => {
+    channel.on("postgres_changes", { event: "*", schema: "public", table }, scheduleRealtimeRefresh);
+  });
+  state.realtimeChannel = channel.subscribe((status) => {
+    if (status === "SUBSCRIBED") {
+      state.realtimeConnected = true;
+      stopPolling();
+      setConnection(true, "Realtime aktif");
+      refreshInbox();
+      return;
+    }
+    if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
+      state.realtimeConnected = false;
+      setConnection(false, "Realtime terputus · mode cadangan");
+      startPolling();
+    }
+  });
 }
 
 el("search").addEventListener("input", renderConversations);
