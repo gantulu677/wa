@@ -2,10 +2,8 @@ import { supabase } from "./supabase-client.js";
 
 const SUPABASE_URL = "https://bkyqbbigfvfaobblxziu.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_HIzGXC7XaboKJQzF8sztiQ_Qoh4B4Gr";
-const INBOX_URL = SUPABASE_URL + "/functions/v1/whatsapp-get-inbox";
 const SEND_URL = SUPABASE_URL + "/functions/v1/whatsapp-send-message";
 const PAGE_SIZE = 50;
-const POLL_INTERVAL = 15000;
 
 const el = (id) => document.getElementById(id);
 const state = {
@@ -19,7 +17,6 @@ const state = {
   detailHasMore: false,
   loadingOlder: false,
   sending: false,
-  pollHandle: null,
   realtimeChannel: null,
   realtimeConnected: false,
   refreshTimer: null,
@@ -171,27 +168,16 @@ async function requestInbox(params) {
     statuses: (message.whatsapp_message_statuses || []).map((item) => ({ status: item.status, status_timestamp: item.status_timestamp, recipient_wa_id: item.recipient_wa_id || null, error_code: item.error_code || null, error_title: item.error_title || null, error_message: item.error_message || null })).sort((a, b) => Date.parse(a.status_timestamp) - Date.parse(b.status_timestamp)),
     media: (message.whatsapp_message_media || []).map((item) => ({ id: item.id, media_id: item.media_id || null, mime_type: item.mime_type || null, file_name: item.filename || null, sha256: item.sha256 || null, file_size: item.size_bytes || null, caption: item.caption || null, storage_bucket: item.storage_bucket || null, storage_path: item.storage_path || null, ...(item.storage_bucket && item.storage_path ? { url: supabase.storage.from(item.storage_bucket).getPublicUrl(item.storage_path).data.publicUrl } : {}) })),
   }));
-  // Keep media retrieval on the existing server function so private storage objects
-  // continue to receive short-lived signed URLs. Message/contact/status data above
-  // is read directly from the public tables.
-  if (messages.some((message) => message.media.some((media) => media.storage_bucket && media.storage_path))) {
-    const mediaRequest = new URL(INBOX_URL);
-    mediaRequest.searchParams.set("mode", "detail");
-    mediaRequest.searchParams.set("contact_id", contactId);
-    mediaRequest.searchParams.set("limit", String(limit));
-    if (params.cursor) mediaRequest.searchParams.set("cursor", params.cursor);
-    const response = await fetch(mediaRequest, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } });
-    const payload = await response.json().catch(() => ({}));
-    if (response.ok && payload.success === true) {
-      const signedUrls = new Map();
-      for (const item of payload.messages || []) {
-        for (const media of item.media || []) if (media.id && media.url) signedUrls.set(media.id, media.url);
-      }
-      for (const message of messages) {
-        for (const media of message.media) if (signedUrls.has(media.id)) media.url = signedUrls.get(media.id);
-      }
-    }
-  }
+  // Generate short-lived media URLs directly through Supabase Storage.
+  await Promise.all(messages.map(async (message) => {
+    await Promise.all(message.media.map(async (media) => {
+      if (!media.storage_bucket || !media.storage_path) return;
+      const { data, error } = await supabase.storage
+        .from(media.storage_bucket)
+        .createSignedUrl(media.storage_path, 3600);
+      if (!error && data?.signedUrl) media.url = data.signedUrl;
+    }));
+  }));
   return { success: true, mode: "detail", account, contact, messages, pagination: { next_cursor: nextCursor, has_more: hasMore } };
 }
 
@@ -498,18 +484,6 @@ async function refreshInbox() {
   }
 }
 
-function stopPolling() {
-  if (state.pollHandle) {
-    window.clearInterval(state.pollHandle);
-    state.pollHandle = null;
-  }
-}
-
-function startPolling() {
-  if (state.realtimeConnected || state.pollHandle) return;
-  state.pollHandle = window.setInterval(refreshInbox, POLL_INTERVAL);
-}
-
 function scheduleRealtimeRefresh() {
   if (state.refreshTimer) window.clearTimeout(state.refreshTimer);
   state.refreshTimer = window.setTimeout(() => {
@@ -520,22 +494,20 @@ function scheduleRealtimeRefresh() {
 
 function startRealtime() {
   if (state.realtimeChannel) return;
-  const channel = supabase.channel("whatsapp-inbox-postgres-changes");
-  ["whatsapp_contacts", "whatsapp_messages", "whatsapp_message_statuses", "whatsapp_message_media", "whatsapp_settings"].forEach((table) => {
-    channel.on("postgres_changes", { event: "*", schema: "public", table }, scheduleRealtimeRefresh);
+  const channel = supabase.channel("whatsapp-inbox", {
+    config: { private: false },
   });
+  channel.on("broadcast", { event: "inbox_update" }, scheduleRealtimeRefresh);
   state.realtimeChannel = channel.subscribe((status) => {
     if (status === "SUBSCRIBED") {
       state.realtimeConnected = true;
-      stopPolling();
       setConnection(true, "Realtime aktif");
       refreshInbox();
       return;
     }
     if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
       state.realtimeConnected = false;
-      setConnection(false, "Realtime terputus · mode cadangan");
-      startPolling();
+      setConnection(false, "Realtime terputus · menunggu koneksi");
     }
   });
 }
@@ -556,5 +528,4 @@ el("message-input").addEventListener("keydown", (event) => {
 });
 
 refreshInbox();
-startPolling();
 startRealtime();
