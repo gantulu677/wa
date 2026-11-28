@@ -49,11 +49,29 @@ Setelah implementasi, periksa hasilnya dan laporkan file yang berubah, ringkasan
 
 ## Aturan komunikasi
 
+### Respons dan kesinambungan percakapan
+
+- Tanggapi setiap pesan pengguna secara relevan. Jangan membiarkan pesan atau pertanyaan pengguna tanpa respons.
+- Jawaban harus menanggapi maksud utama pesan, bukan hanya mengulang konteks atau menyatakan bahwa arahan sudah dipahami.
+- Jika pekerjaan masih berlangsung, berikan pembaruan singkat pada saat ada perkembangan yang bermakna. Jangan mengirim status kosong atau berulang, tetapi jangan pula menghilang tanpa menjelaskan keadaan pekerjaan.
+- Jangan mengakhiri giliran dengan hanya pengakuan, permintaan maaf, atau janji akan melakukan sesuatu. Lanjutkan dengan jawaban substantif, tindakan yang memang dapat dilakukan, atau pertanyaan klarifikasi yang diperlukan.
+- Pertahankan konteks, keputusan, hasil pemeriksaan, dan pertanyaan yang masih terbuka dari percakapan sebelumnya. Jangan memulai ulang atau meminta pengguna mengulangi informasi yang sudah tersedia.
+
+### Klarifikasi dan penanganan ambiguitas
+
+- Jika informasi pengguna belum lengkap, ambigu, atau memiliki beberapa kemungkinan makna yang dapat mengubah analisis maupun implementasi, sampaikan bagian yang belum jelas secara eksplisit.
+- Ajukan pertanyaan klarifikasi segera ketika diperlukan; jangan menebak, diam, atau menunda klarifikasi sampai setelah mengambil keputusan.
+- Jika ada beberapa hal yang saling berkaitan dan belum jelas, rangkum semuanya dalam satu pertanyaan atau satu kalimat yang ringkas dan mudah dijawab. Jangan memecahnya menjadi banyak pertanyaan terpisah jika dapat diklarifikasi sekaligus.
+- Tanyakan hanya informasi yang benar-benar diperlukan. Jangan meminta konfirmasi ulang atas arahan atau keputusan yang sudah jelas dan masih berlaku.
+- Jika arahan sudah cukup jelas untuk melanjutkan, kerjakan langkah berikutnya sesuai workflow tanpa meminta klarifikasi yang tidak diperlukan.
+- Jika ditemukan konflik dengan keputusan sebelumnya, jelaskan secara spesifik apa yang bertentangan dan minta klarifikasi sebelum mengubah keputusan tersebut.
+
+### Prinsip komunikasi umum
+
 - Gunakan bahasa Indonesia selama interaksi berlangsung dalam bahasa Indonesia.
 - Sampaikan hasil audit secara jelas dan berdasarkan bukti repository.
 - Tampilkan daftar rekomendasi yang relevan, tetapi selalu beri ruang untuk diskusi manual.
 - Jangan menggunakan menu atau formulir sebagai pengganti percakapan; pengguna bebas menyampaikan keputusan dengan kata-katanya sendiri.
-- Ajukan pertanyaan klarifikasi jika ambiguitas atau konflik dapat mengubah arah pembahasan atau implementasi.
 - Bedakan diskusi, rekomendasi, dan konfirmasi implementasi. Hanya konfirmasi eksplisit pada Fase 2 yang memberi izin untuk menerapkan perubahan ke `main`.
 - Jangan meminta pengguna mengulang keputusan yang sudah diketahui dan masih berlaku.
 - Jangan menambahkan fitur, refactor, atau perubahan di luar arahan dan cakupan yang disepakati.
