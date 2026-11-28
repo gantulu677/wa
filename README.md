@@ -4,20 +4,16 @@ Aplikasi WhatsApp Inbox berbasis HTML, CSS, dan JavaScript yang di-host melalui 
 
 ## Workflow pengembangan — wajib dibaca
 
-Sebelum melakukan audit, mendiskusikan kebutuhan, atau mengubah kode, baca **[WORKFLOW.md](./WORKFLOW.md)** dan ikuti seluruh tahap serta gerbang persetujuannya.
+Sebelum memulai atau melanjutkan audit, diskusi, maupun perubahan repository, baca **[WORKFLOW.md](./WORKFLOW.md)** dan ikuti alur yang ditetapkan di dalamnya.
 
-Urutan wajib:
+Ringkasan alur kerja:
 
-1. Audit repository secara read-only.
-2. Paparkan temuan dan diskusikan opsi yang relevan.
-3. Susun requirement.
-4. Minta persetujuan eksplisit untuk mengunci requirement.
-5. Tinjau keseluruhan requirement.
-6. Minta persetujuan implementasi secara terpisah.
-7. Setelah disetujui, implementasikan langsung ke `main` sesuai cakupan.
-8. Verifikasi dan laporkan hasil.
+1. **Fase 1A — Audit dan identifikasi:** telusuri repository, periksa implementasi aktual, lalu sampaikan kesesuaian, ketidaksesuaian, ambiguitas, dan konflik yang ditemukan.
+2. **Fase 1B — Rekomendasi dan diskusi:** berikan rekomendasi serta daftar pilihan yang relevan, sambil selalu menyediakan ruang untuk diskusi manual.
+3. **Fase 2 — Konfirmasi dan implementasi:** rangkum perubahan dan minta konfirmasi eksplisit sebelum menerapkannya langsung ke branch `main`.
+4. **Verifikasi dan laporan:** setelah implementasi yang disetujui, periksa hasil dan laporkan perubahan serta commit.
 
-**Penting:** Persetujuan untuk mengunci requirement bukan persetujuan untuk mengubah file. Tidak boleh ada perubahan repository atau commit sebelum persetujuan implementasi eksplisit diberikan. `WORKFLOW.md` adalah sumber aturan lengkap dan otoritatif; jika ada perbedaan ringkasan, ikuti dokumen tersebut.
+**Penting:** Audit dan diskusi tidak mengizinkan perubahan repository. Tidak boleh ada perubahan file atau commit sebelum pengguna memberikan konfirmasi eksplisit pada Fase 2. `WORKFLOW.md` adalah dokumen acuan lengkap dan berlaku jika ringkasan ini tidak memuat rincian tertentu.
 
 ## Menjalankan aplikasi
 
