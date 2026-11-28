@@ -69,21 +69,109 @@ function messagePreview(message) {
   return types[message.message_type] || "Pesan";
 }
 
+function encodeInboxCursor(cursor) {
+  return btoa(JSON.stringify(cursor)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+
+function decodeInboxCursor(value, mode) {
+  if (!value) return null;
+  try {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+    const parsed = JSON.parse(atob(padded));
+    if (!parsed || parsed.mode !== mode || typeof parsed.timestamp !== "string" || !Number.isFinite(Date.parse(parsed.timestamp)) || typeof parsed.id !== "string") throw new Error("INVALID_CURSOR");
+    if (mode === "list" && (!Array.isArray(parsed.seen) || !parsed.seen.every((id) => typeof id === "string"))) throw new Error("INVALID_CURSOR");
+    return parsed;
+  } catch { throw new Error("Cursor pagination tidak valid."); }
+}
+
+async function getInboxAccount() {
+  const { data, error } = await supabase.from("whatsapp_settings").select("id, name, phone_number_id").eq("is_active", true).limit(2);
+  if (error) throw new Error("Gagal membaca pengaturan akun: " + error.message);
+  if (!data || data.length !== 1) throw new Error("Harus ada tepat satu akun WhatsApp yang aktif.");
+  return data[0];
+}
+
 async function requestInbox(params) {
-  const url = new URL(INBOX_URL);
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== null && value !== undefined && value !== "") url.searchParams.set(key, value);
-  });
-  const response = await fetch(url, {
-    method: "GET",
-    headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload.success !== true) {
-    const message = payload?.error?.message || payload?.error?.code || "Gagal mengambil data Inbox.";
-    throw new Error(message);
+  const account = await getInboxAccount();
+  const mode = params.mode;
+  const limit = Math.min(100, Math.max(1, Number(params.limit) || PAGE_SIZE));
+  if (mode === "list") {
+    const cursor = decodeInboxCursor(params.cursor, "list");
+    const alreadySeen = new Set(cursor?.seen || []);
+    const localSeen = new Set();
+    const conversations = [];
+    let scanCursor = cursor;
+    let hasMore = false;
+    while (conversations.length <= limit) {
+      let query = supabase.from("whatsapp_messages")
+        .select("id, contact_id, message_id, direction, message_type, message_content, message_timestamp, status")
+        .eq("account_id", account.id).eq("phone_number_id", account.phone_number_id)
+        .order("message_timestamp", { ascending: false }).order("id", { ascending: false }).limit(1000);
+      if (scanCursor) query = query.or("message_timestamp.lt." + scanCursor.timestamp + ",and(message_timestamp.eq." + scanCursor.timestamp + ",id.lt." + scanCursor.id + ")");
+      const excluded = [...alreadySeen, ...localSeen];
+      if (excluded.length) query = query.not("contact_id", "in", "(" + excluded.join(",") + ")");
+      const { data, error } = await query;
+      if (error) throw new Error("Gagal membaca daftar percakapan: " + error.message);
+      const rows = data || [];
+      for (const message of rows) {
+        if (alreadySeen.has(message.contact_id) || localSeen.has(message.contact_id)) continue;
+        localSeen.add(message.contact_id);
+        conversations.push(message);
+        if (conversations.length > limit) { hasMore = true; break; }
+      }
+      if (hasMore || rows.length < 1000) break;
+      const last = rows[rows.length - 1];
+      scanCursor = { mode: "list", timestamp: new Date(last.message_timestamp).toISOString(), id: last.id, seen: [] };
+    }
+    const page = conversations.slice(0, limit);
+    const contactIds = page.map((item) => item.contact_id);
+    let contactsById = new Map();
+    if (contactIds.length) {
+      const { data: contacts, error } = await supabase.from("whatsapp_contacts")
+        .select("id, wa_id, profile_name").eq("account_id", account.id)
+        .eq("phone_number_id", account.phone_number_id).in("id", contactIds);
+      if (error) throw new Error("Gagal membaca kontak: " + error.message);
+      contactsById = new Map((contacts || []).map((contact) => [contact.id, contact]));
+    }
+    const result = page.flatMap((message) => {
+      const contact = contactsById.get(message.contact_id);
+      if (!contact) return [];
+      return [{ contact, last_message: { id: message.id, message_id: message.message_id, direction: message.direction, message_type: message.message_type, message_content: message.message_content, timestamp: message.message_timestamp, status: message.status } }];
+    });
+    const last = page[page.length - 1];
+    const nextCursor = hasMore && last ? encodeInboxCursor({ mode: "list", timestamp: new Date(last.message_timestamp).toISOString(), id: last.id, seen: [...alreadySeen, ...page.map((item) => item.contact_id)] }) : null;
+    return { success: true, mode: "list", account, conversations: result, pagination: { next_cursor: nextCursor, has_more: hasMore } };
   }
-  return payload;
+  if (mode !== "detail" || !params.contact_id) throw new Error("Permintaan detail percakapan tidak valid.");
+  const contactId = params.contact_id;
+  const { data: contact, error: contactError } = await supabase.from("whatsapp_contacts")
+    .select("id, wa_id, profile_name").eq("id", contactId).eq("account_id", account.id)
+    .eq("phone_number_id", account.phone_number_id).maybeSingle();
+  if (contactError) throw new Error("Gagal membaca kontak: " + contactError.message);
+  if (!contact) throw new Error("Kontak tidak ditemukan.");
+  const cursor = decodeInboxCursor(params.cursor, "detail");
+  let query = supabase.from("whatsapp_messages")
+    .select("id, contact_id, message_id, direction, message_type, message_content, message_timestamp, status, status_updated_at, error_code, error_message, context_message_id, raw_message, whatsapp_message_statuses(status, status_timestamp, recipient_wa_id, error_code, error_title, error_message), whatsapp_message_media(id, media_id, mime_type, filename, sha256, size_bytes, caption, storage_bucket, storage_path)")
+    .eq("account_id", account.id).eq("phone_number_id", account.phone_number_id).eq("contact_id", contactId)
+    .order("message_timestamp", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
+  if (cursor) query = query.or("message_timestamp.lt." + cursor.timestamp + ",and(message_timestamp.eq." + cursor.timestamp + ",id.lt." + cursor.id + ")");
+  const { data, error } = await query;
+  if (error) throw new Error("Gagal membaca riwayat pesan: " + error.message);
+  const rows = data || [];
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit);
+  const oldest = page[page.length - 1];
+  const nextCursor = hasMore && oldest ? encodeInboxCursor({ mode: "detail", timestamp: new Date(oldest.message_timestamp).toISOString(), id: oldest.id }) : null;
+  const messages = page.reverse().map((message) => ({
+    id: message.id, message_id: message.message_id, direction: message.direction, message_type: message.message_type,
+    message_content: message.message_content, timestamp: message.message_timestamp, status: message.status,
+    status_updated_at: message.status_updated_at, context_message_id: message.context_message_id,
+    error: message.error_code || message.error_message ? { code: message.error_code || null, message: message.error_message || null } : null,
+    statuses: (message.whatsapp_message_statuses || []).map((item) => ({ status: item.status, status_timestamp: item.status_timestamp, recipient_wa_id: item.recipient_wa_id || null, error_code: item.error_code || null, error_title: item.error_title || null, error_message: item.error_message || null })).sort((a, b) => Date.parse(a.status_timestamp) - Date.parse(b.status_timestamp)),
+    media: (message.whatsapp_message_media || []).map((item) => ({ id: item.id, media_id: item.media_id || null, mime_type: item.mime_type || null, file_name: item.filename || null, sha256: item.sha256 || null, file_size: item.size_bytes || null, caption: item.caption || null, ...(item.storage_bucket && item.storage_path ? { url: supabase.storage.from(item.storage_bucket).getPublicUrl(item.storage_path).data.publicUrl } : {}) })),
+  }));
+  return { success: true, mode: "detail", account, contact, messages, pagination: { next_cursor: nextCursor, has_more: hasMore } };
 }
 
 function setConnection(connected, label) {
