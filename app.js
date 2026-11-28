@@ -171,6 +171,27 @@ async function requestInbox(params) {
     statuses: (message.whatsapp_message_statuses || []).map((item) => ({ status: item.status, status_timestamp: item.status_timestamp, recipient_wa_id: item.recipient_wa_id || null, error_code: item.error_code || null, error_title: item.error_title || null, error_message: item.error_message || null })).sort((a, b) => Date.parse(a.status_timestamp) - Date.parse(b.status_timestamp)),
     media: (message.whatsapp_message_media || []).map((item) => ({ id: item.id, media_id: item.media_id || null, mime_type: item.mime_type || null, file_name: item.filename || null, sha256: item.sha256 || null, file_size: item.size_bytes || null, caption: item.caption || null, ...(item.storage_bucket && item.storage_path ? { url: supabase.storage.from(item.storage_bucket).getPublicUrl(item.storage_path).data.publicUrl } : {}) })),
   }));
+  // Keep media retrieval on the existing server function so private storage objects
+  // continue to receive short-lived signed URLs. Message/contact/status data above
+  // is read directly from the public tables.
+  if (messages.some((message) => message.media.some((media) => media.storage_bucket && media.storage_path))) {
+    const mediaRequest = new URL(INBOX_URL);
+    mediaRequest.searchParams.set("mode", "detail");
+    mediaRequest.searchParams.set("contact_id", contactId);
+    mediaRequest.searchParams.set("limit", String(limit));
+    if (params.cursor) mediaRequest.searchParams.set("cursor", params.cursor);
+    const response = await fetch(mediaRequest, { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } });
+    const payload = await response.json().catch(() => ({}));
+    if (response.ok && payload.success === true) {
+      const signedUrls = new Map();
+      for (const item of payload.messages || []) {
+        for (const media of item.media || []) if (media.id && media.url) signedUrls.set(media.id, media.url);
+      }
+      for (const message of messages) {
+        for (const media of message.media) if (signedUrls.has(media.id)) media.url = signedUrls.get(media.id);
+      }
+    }
+  }
   return { success: true, mode: "detail", account, contact, messages, pagination: { next_cursor: nextCursor, has_more: hasMore } };
 }
 
