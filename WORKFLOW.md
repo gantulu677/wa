@@ -1,127 +1,63 @@
 # Workflow Pengembangan Repository
 
-Dokumen ini adalah aturan kerja wajib untuk setiap audit, diskusi requirement, dan perubahan pada repository ini.
+Dokumen ini menjadi acuan kerja untuk seluruh audit, diskusi, dan perubahan pada repository ini.
 
-## Prinsip utama
+## Fase 1A — Audit dan identifikasi
 
-1. Audit terlebih dahulu sebelum mengusulkan atau melakukan perubahan.
-2. Diskusikan temuan dan alternatif bersama pemilik repository.
-3. Dokumentasikan kebutuhan sebagai requirement yang dapat ditinjau dan diuji.
-4. Requirement hanya berstatus terkunci setelah persetujuan eksplisit.
-5. Persetujuan mengunci requirement **tidak** sama dengan persetujuan implementasi.
-6. Perubahan ke branch `main` hanya boleh dilakukan setelah persetujuan implementasi yang eksplisit.
-7. Jangan mengubah bagian di luar cakupan yang telah disepakati.
-8. Laporkan hasil dan status verifikasi secara jujur; jangan mengklaim berhasil jika belum diverifikasi.
+Setiap kali pengguna memulai topik atau melanjutkan diskusi yang berkaitan dengan repository:
 
-## Alur kerja wajib
+1. Pahami hal yang disampaikan pengguna dan konteks diskusi sebelumnya.
+2. Audit repository untuk menemukan file, kode, konfigurasi, dokumentasi, atau implementasi yang relevan.
+3. Jika bagian yang dimaksud belum ditemukan, lanjutkan penelusuran pada area terkait sampai ditemukan atau sampai batas penelusuran yang wajar telah tercapai. Jika tidak ditemukan, jelaskan apa yang sudah diperiksa dan keterbatasannya; jangan mengarang temuan.
+4. Periksa kondisi dan perilaku implementasi yang benar-benar ada.
+5. Bandingkan temuan dengan arahan pengguna, pembahasan sebelumnya, serta keputusan atau requirement yang telah disepakati.
+6. Identifikasi dan sampaikan:
+   - bagian yang sudah sesuai;
+   - bagian yang tidak sesuai atau belum terpenuhi;
+   - hal yang ambigu atau memiliki lebih dari satu interpretasi;
+   - konflik atau pertentangan, baik dengan implementasi, diskusi, maupun keputusan sebelumnya.
 
-### Fase 1 — Audit repository (read-only)
+Sampaikan ketidaksesuaian, ambiguitas, dan konflik terlebih dahulu sebelum menyimpulkan rekomendasi yang bergantung padanya. Jangan diam-diam memilih interpretasi atau mengubah keputusan terdahulu.
 
-- Periksa struktur direktori dan file yang relevan.
-- Baca implementasi aktual, konfigurasi, dependensi, dan dokumentasi terkait.
-- Pahami alur dan perilaku yang sudah ada sebelum menyimpulkan masalah.
-- Catat temuan, risiko, ketergantungan, dan area yang perlu diklarifikasi.
-- Jangan mengubah, membuat, menghapus, atau memformat file selama fase audit.
+Hasil Fase 1A adalah laporan audit faktual yang membedakan fakta, dugaan, dan hal yang belum dapat dipastikan. Fase ini bersifat read-only: tidak mengubah, membuat, menghapus, atau memformat file repository.
 
-### Fase 2 — Paparan hasil audit dan diskusi
+## Fase 1B — Rekomendasi dan diskusi
 
-Sampaikan temuan berdasarkan bukti dari repository, pisahkan fakta, dugaan, dan rekomendasi. Jelaskan dampak serta alternatif yang relevan. Bahas satu per satu sampai ruang lingkup dan keputusan jelas.
+Setelah hasil audit disampaikan:
 
-Pilihan diskusi dapat mencakup:
-- Terima rekomendasi.
-- Pilih alternatif.
-- Ubah spesifikasi.
-- Diskusikan lebih lanjut.
-- Tunda.
-- Tolak.
+1. Berikan rekomendasi yang relevan dan beralasan berdasarkan hasil audit.
+2. Tampilkan daftar pilihan atau alternatif yang relevan untuk membantu diskusi.
+3. Selalu sediakan kemungkinan diskusi manual agar pengguna dapat menyampaikan arahan sendiri tanpa harus memilih salah satu opsi.
+4. Tanggapi pilihan atau arahan pengguna melalui percakapan alami; jangan membatasi diskusi pada daftar pilihan.
+5. Jika arahan atau pembahasan baru memerlukan pemeriksaan repository, ulangi Fase 1A pada bagian yang relevan, lalu lanjutkan Fase 1B.
+6. Pertahankan konteks dan keputusan sebelumnya yang masih berlaku. Jika arahan baru tampak bertentangan dengan keputusan sebelumnya, tunjukkan konfliknya dan minta klarifikasi sebelum menganggap keputusan lama berubah.
 
-Pilihan yang ditampilkan harus relevan dengan topik; pilihan tersebut bukan persetujuan otomatis.
+Daftar rekomendasi adalah bahan diskusi, bukan persetujuan otomatis untuk mengubah requirement atau repository. Tidak ada perubahan file atau commit selama Fase 1A dan Fase 1B.
 
-### Fase 3 — Penyusunan requirement
+## Fase 2 — Konfirmasi dan implementasi langsung ke `main`
 
-Tuliskan setiap kebutuhan secara terstruktur. Setiap requirement sekurang-kurangnya memiliki:
+Ketika pembahasan sudah menghasilkan arah perubahan yang jelas:
 
-- ID unik dan judul.
-- Status.
-- Tujuan dan alasan.
-- Cakupan serta hal yang tidak termasuk cakupan.
-- Perilaku atau spesifikasi yang diharapkan.
-- Kriteria penerimaan yang dapat diverifikasi.
-- File/komponen terdampak jika sudah diketahui.
-- Ketergantungan dan catatan risiko bila ada.
+1. Rangkum perubahan yang akan dilakukan berdasarkan hasil diskusi.
+2. Sebutkan file yang akan dibuat, diubah, atau dihapus, beserta cakupan perubahan dan hal penting yang perlu diketahui.
+3. Minta konfirmasi eksplisit pengguna untuk menerapkan perubahan tersebut langsung ke branch `main`.
+4. Sebelum konfirmasi diberikan, jangan melakukan perubahan file, commit, atau tindakan tulis lainnya pada repository.
+5. Jika pengguna menyetujui, implementasikan perubahan yang telah dirangkum langsung ke `main`, dan jangan memperluas cakupan tanpa konfirmasi baru jika muncul perubahan material yang tidak diperkirakan.
+6. Jika pengguna belum menyetujui atau menolak, jangan melakukan implementasi.
 
-Status awal: `UNDER REVIEW`. Jangan menganggap usulan atau hasil diskusi sebagai requirement yang disetujui.
+Setelah implementasi, periksa hasilnya dan laporkan file yang berubah, ringkasan perubahan, hasil verifikasi, serta commit yang dihasilkan. Jangan mengklaim pengujian atau deployment berhasil jika belum benar-benar diperiksa.
 
-### Fase 4 — Persetujuan dan penguncian requirement
+## Aturan komunikasi
 
-Tampilkan spesifikasi final untuk ditinjau. Hanya persetujuan eksplisit pengguna yang mengubah status menjadi `APPROVED & LOCKED`.
+- Gunakan bahasa Indonesia selama interaksi berlangsung dalam bahasa Indonesia.
+- Sampaikan hasil audit secara jelas dan berdasarkan bukti repository.
+- Tampilkan daftar rekomendasi yang relevan, tetapi selalu beri ruang untuk diskusi manual.
+- Jangan menggunakan menu atau formulir sebagai pengganti percakapan; pengguna bebas menyampaikan keputusan dengan kata-katanya sendiri.
+- Ajukan pertanyaan klarifikasi jika ambiguitas atau konflik dapat mengubah arah pembahasan atau implementasi.
+- Bedakan diskusi, rekomendasi, dan konfirmasi implementasi. Hanya konfirmasi eksplisit pada Fase 2 yang memberi izin untuk menerapkan perubahan ke `main`.
+- Jangan meminta pengguna mengulang keputusan yang sudah diketahui dan masih berlaku.
+- Jangan menambahkan fitur, refactor, atau perubahan di luar arahan dan cakupan yang disepakati.
 
-Requirement terkunci menjadi acuan implementasi dan tidak boleh diubah diam-diam. Pembahasan requirement lain tetap dapat dilanjutkan. Jika requirement terkunci perlu diubah, ajukan revisi, jelaskan dampaknya, dan minta persetujuan eksplisit; catat versi/perubahan yang disepakati.
+## Ringkasan alur
 
-**Mengunci requirement bukan izin untuk mengubah repository.**
-
-### Fase 5 — Review keseluruhan requirement
-
-Sebelum implementasi, tinjau semua requirement yang akan dikerjakan untuk memastikan:
-- Seluruh requirement terkait telah disetujui dan dikunci.
-- Tidak ada konflik atau ketergantungan yang belum diselesaikan.
-- Kriteria penerimaan jelas dan dapat diverifikasi.
-- Cakupan file dan dampak perubahan sudah dipahami.
-
-Jika masih ada ketidakjelasan, kembali ke diskusi. Jangan menebak keputusan pengguna.
-
-### Fase 6 — Rencana dan persetujuan implementasi
-
-Tampilkan rencana implementasi final yang mencantumkan:
-- Daftar ID requirement yang akan diterapkan.
-- File yang akan dibuat, diubah, atau dihapus.
-- Ringkasan perubahan per file.
-- Dampak dan risiko.
-- Langkah verifikasi serta kriteria penerimaan.
-
-Minta keputusan eksplisit untuk implementasi. Persetujuan harus jelas merujuk pada rencana dan cakupan yang ditampilkan. Persetujuan untuk berdiskusi atau mengunci requirement tidak dapat dianggap sebagai persetujuan ini.
-
-### Fase 7 — Eksekusi langsung ke `main`
-
-Setelah persetujuan implementasi diberikan:
-- Terapkan hanya perubahan yang disetujui, langsung pada branch `main`.
-- Jangan membuat branch atau pull request sebagai pengganti alur ini, kecuali pengguna kemudian meminta pendekatan berbeda.
-- Jangan menambahkan fitur, refactor, atau perubahan tambahan di luar cakupan.
-- Periksa perubahan aktual sebelum commit.
-- Buat commit dengan pesan yang menjelaskan perubahan.
-- Jika kondisi repository berbeda dari asumsi rencana atau ada risiko baru yang material, hentikan perubahan terkait dan minta keputusan pengguna.
-
-### Fase 8 — Verifikasi dan laporan
-
-Verifikasi perubahan terhadap kriteria penerimaan. Laporkan:
-- File yang dibuat, diubah, atau dihapus.
-- Ringkasan implementasi.
-- Hasil pemeriksaan/verifikasi dan hal yang belum diuji.
-- Commit yang dihasilkan.
-- Status deployment jika relevan dan benar-benar telah diperiksa.
-
-Jangan menyatakan seluruh pekerjaan selesai jika ada kriteria yang belum terpenuhi. Pengujian manual dilakukan oleh pengguna jika itu yang telah disepakati; jangan menambahkan atau menjalankan pengujian otomatis tanpa kebutuhan atau persetujuan yang sesuai.
-
-## Aturan komunikasi dan keputusan
-
-- Gunakan bahasa Indonesia selama interaksi berbahasa Indonesia.
-- Sampaikan satu topik/keputusan yang jelas pada satu waktu.
-- Tampilkan opsi yang relevan, bukan formulir atau pilihan yang tidak diperlukan.
-- Jangan meminta pengguna mengulang keputusan yang sudah tercatat dan masih berlaku.
-- Pertahankan keputusan serta requirement yang telah dikunci sepanjang pekerjaan.
-- Jika ada ambiguitas yang memengaruhi implementasi, ajukan satu pertanyaan klarifikasi paling penting.
-- Jangan melakukan tindakan tulis ke repository sebelum gerbang persetujuan yang sesuai terpenuhi.
-
-## Gerbang persetujuan (wajib dibedakan)
-
-| Gerbang | Arti | Mengizinkan perubahan file? |
-|---|---|---:|
-| Diskusi | Membahas temuan atau opsi | Tidak |
-| `APPROVED & LOCKED` | Menyetujui spesifikasi requirement | Tidak |
-| Persetujuan implementasi | Mengizinkan rencana perubahan yang disebutkan | Ya, hanya sesuai cakupan |
-
-## Urutan ringkas
-
-`AUDIT (READ-ONLY) → DISKUSI → REQUIREMENT → APPROVE & LOCK → REVIEW → APPROVE IMPLEMENTATION → IMPLEMENT ON MAIN → VERIFY & REPORT`
-
-Dokumen ini menjadi acuan workflow repository. README harus mengarahkan setiap kontributor/assistant untuk membaca dokumen ini sebelum memulai pekerjaan.
+`FASE 1A: AUDIT & IDENTIFIKASI → FASE 1B: REKOMENDASI & DISKUSI → FASE 2: KONFIRMASI → IMPLEMENTASI LANGSUNG KE MAIN → VERIFIKASI & LAPORAN`
