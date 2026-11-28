@@ -104,6 +104,11 @@
     <header class="app-header">
       <div class="app-brand"><span class="brand-mark" aria-label="WhatsApp">W</span></div>
       <div class="connection" id="connection-status"><span class="dot" id="connection-dot"></span><span id="connection-label">Menghubungkan</span></div>
+      <div class="chat-head hidden" id="chat-header">
+        <button class="back-btn" id="back-btn" aria-label="Kembali ke daftar">‹</button>
+        <div class="avatar" id="chat-avatar">?</div>
+        <div class="chat-person"><strong id="chat-name">Kontak</strong><span id="chat-phone"></span></div>
+      </div>
     </header>
     <main class="inbox" id="inbox">
       <aside class="sidebar">
@@ -116,13 +121,6 @@
         <footer class="list-footer" id="account-label">WhatsApp Inbox</footer>
       </aside>
       <section class="chat" id="chat-panel">
-        <div class="chat-toolbar" id="chat-toolbar">
-          <div class="chat-head hidden" id="chat-header">
-            <button class="back-btn" id="back-btn" aria-label="Kembali ke daftar">‹</button>
-            <div class="avatar" id="chat-avatar">?</div>
-            <div class="chat-person"><strong id="chat-name">Kontak</strong><span id="chat-phone"></span></div>
-          </div>
-        </div>
         <div class="empty" id="chat-empty">
           <div class="empty-icon">☏</div>
           <strong>WhatsApp Inbox</strong>
